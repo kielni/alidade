@@ -144,10 +144,10 @@ an editable path dependency in its `pyproject.toml`:
 
 ```toml
 [project]
-dependencies = ["alidade"]
+dependencies = ["alidade-maps"]
 
 [tool.uv.sources]
-alidade = { path = "../path/to/alidade", editable = true }
+alidade-maps = { path = "../path/to/alidade", editable = true }
 ```
 
 Create a project directory (its name becomes its Python package name):
@@ -187,7 +187,7 @@ spec = Map(output_format="qgis", title="My Map", crs="EPSG:3857", layers=[...])
 available in QGIS:
 
 ```bash
-cp alidade/util/qgis_startup.py \
+cp .venv/lib/python3.14/site-packages/alidade/util/qgis_startup.py \
    ~/Library/Application\ Support/QGIS/QGIS3/startup.py
 ```
 
@@ -202,7 +202,7 @@ builds.
 **Exporting to PDF:** open *Plugins → Python Console* and run:
 
 ```python
-exec(open("/path/to/alidade/alidade/util/export_pdf.py").read())
+exec(open("/path/to/project/.venv/lib/python3.14/site-packages/alidade/util/export_pdf.py").read())
 ```
 
 The script loads `output/print.qpt` and writes `output/print.pdf`. To use a

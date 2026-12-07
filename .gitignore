@@ -14,3 +14,7 @@ __pycache__/
 qgis_map/build/
 lint.log
 .vscode
+TODO.md
+claude.py
+work
+

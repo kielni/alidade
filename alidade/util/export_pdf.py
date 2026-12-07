@@ -2,7 +2,8 @@
 #
 # Run this from the QGIS Python console (Plugins → Python Console):
 #
-#   exec(open("~/work/alidade/alidade/util/export_pdf.py").read())
+#   exec(open("/path/to/project/.venv/lib/python3.14/site-packages/"
+#             "alidade/util/export_pdf.py").read())
 #
 # Optional variable to set before exec:
 #
