@@ -28,6 +28,7 @@ dependencies = [
     "azure-storage-blob>=12.1,<=12.17",
     "openpyxl>=3.1.5",
     "contextily>=1.7.1",
+    "matplotlib-scalebar>=0.9.0",
 ]
 
 [dependency-groups]
@@ -78,7 +79,7 @@ module = ["pyogrio"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["contextily", "contextily.*", "rasterio", "rasterio.*", "mapclassify", "mapclassify.*", "rasterstats", "rasterstats.*", "pysheds", "pysheds.*"]
+module = ["contextily", "contextily.*", "rasterio", "rasterio.*", "mapclassify", "mapclassify.*", "rasterstats", "rasterstats.*", "pysheds", "pysheds.*", "matplotlib_scalebar", "matplotlib_scalebar.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

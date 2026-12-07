@@ -18,8 +18,12 @@ import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.artist import Artist
 from matplotlib.axes import Axes
+from matplotlib.lines import Line2D
 from matplotlib.offsetbox import AnnotationBbox, DrawingArea
+from matplotlib.transforms import ScaledTranslation
+from matplotlib_scalebar.scalebar import ScaleBar
 from PIL import Image
 
 from alidade.color import Color
@@ -55,7 +59,7 @@ def _raster_bounds(source: Path) -> tuple[float, float, float, float] | None:
 
 def _plot_paletted_raster(
     ax: Axes, source: Path, renderer: PalettedRenderer, zorder: int = 1
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     """Render a PalettedRenderer raster onto ax; return legend patches."""
     bounds = _raster_bounds(source)
     if bounds is None:
@@ -63,7 +67,7 @@ def _plot_paletted_raster(
     xmin, ymin, xmax, ymax = bounds
     arr = np.array(Image.open(source))
     rgba = np.zeros((*arr.shape, 4), dtype=np.float32)
-    handles: list[mpatches.Patch] = []
+    handles: list[Artist] = []
     for entry in renderer.entries:
         mask = arr == entry.value
         r, g, b, a = entry.color.matplotlib_rgba
@@ -182,7 +186,7 @@ def _plot_simple_fill(
     sym: SimpleFill,
     zorder: int,
     label: str = "",
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     fc = sym.color.matplotlib_rgba
     ec = sym.outline_color.matplotlib_rgba
     subset.plot(
@@ -201,7 +205,7 @@ def _plot_simple_line(
     sym: SimpleLine,
     zorder: int,
     label: str = "",
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     subset.plot(
         ax=ax,
         color=sym.line_color.matplotlib_rgba,
@@ -215,27 +219,61 @@ def _plot_simple_line(
     )
 
 
+# QGIS SimpleMarker shape names → matplotlib filled markers. Shapes without a
+# filled matplotlib equivalent, and SvgMarker icons, draw as circles.
+MARKER_SHAPES = {
+    "circle": "o",
+    "square": "s",
+    "diamond": "D",
+    "triangle": "^",
+    "equilateral_triangle": "^",
+    "pentagon": "p",
+    "hexagon": "h",
+    "octagon": "8",
+    "star": "*",
+    "cross_fill": "P",
+}
+
+
 def _plot_marker(
     ax: Axes,
     subset: gpd.GeoDataFrame,
     sym: SimpleMarker | SvgMarker,
     zorder: int,
     label: str = "",
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
+    marker = MARKER_SHAPES.get(sym.name, "o") if isinstance(sym, SimpleMarker) else "o"
+    color = sym.color.matplotlib_rgba
+    edgecolor = sym.outline_color.matplotlib_rgba
+    linewidth = _mm_to_linewidth(sym.outline_width)
+    markersize = _mm_to_scatter_size(sym.size)
     subset.plot(
         ax=ax,
-        color=sym.color.matplotlib_rgba,
-        markersize=_mm_to_scatter_size(sym.size),
+        marker=marker,
+        color=color,
+        edgecolor=edgecolor,
+        linewidth=linewidth,
+        markersize=markersize,
         zorder=zorder,
     )
-    return (
-        [mpatches.Patch(facecolor=sym.color.matplotlib_rgba, label=label)]
-        if label
-        else []
+    if not label:
+        return []
+    # Line2D markersize is a diameter in points; scatter markersize is an area
+    handle = Line2D(
+        [],
+        [],
+        linestyle="none",
+        marker=marker,
+        markerfacecolor=color,
+        markeredgecolor=edgecolor,
+        markeredgewidth=linewidth,
+        markersize=markersize**0.5,
+        label=label,
     )
+    return [handle]
 
 
-SYMBOL_LAYER_RENDERERS: dict[type, Callable[..., list[mpatches.Patch]]] = {
+SYMBOL_LAYER_RENDERERS: dict[type, Callable[..., list[Artist]]] = {
     SimpleFill: _plot_simple_fill,
     SimpleLine: _plot_simple_line,
     SimpleMarker: _plot_marker,
@@ -249,7 +287,7 @@ def _plot_single_symbol_renderer(
     renderer: SingleSymbol,
     zorder: int,
     label: str = "",
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     sym = renderer.symbol.layers[0]
     handler = SYMBOL_LAYER_RENDERERS.get(type(sym))
     if handler is None:
@@ -259,12 +297,12 @@ def _plot_single_symbol_renderer(
 
 def _plot_graduated_renderer(
     ax: Axes, gdf: gpd.GeoDataFrame, renderer: GraduatedRenderer, zorder: int
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     ec = renderer.outline_color.matplotlib_rgba
     lw = _mm_to_linewidth(renderer.outline_width)
     col = renderer.attr
     assigned = pd.Series(False, index=gdf.index)
-    handles: list[mpatches.Patch] = []
+    handles: list[Artist] = []
     for r in renderer.ranges:
         mask = (~assigned) & (gdf[col] >= r.lower) & (gdf[col] <= r.upper)
         fc = r.color.matplotlib_rgba
@@ -278,9 +316,9 @@ def _plot_graduated_renderer(
 
 def _plot_rule_renderer(
     ax: Axes, gdf: gpd.GeoDataFrame, renderer: RuleRenderer, zorder: int
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     matched = pd.Series(False, index=gdf.index)
-    handles: list[mpatches.Patch] = []
+    handles: list[Artist] = []
     for rule in renderer.rules:
         if not rule.active:
             continue
@@ -309,7 +347,7 @@ def _plot_rule_renderer(
 
 def _plot_paletted_renderer(
     ax: Axes, gdf: gpd.GeoDataFrame, renderer: PalettedRenderer, zorder: int
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     warnings.warn(
         "PalettedRenderer is not yet supported for map rendering; "
         "layer will be skipped.",
@@ -320,7 +358,7 @@ def _plot_paletted_renderer(
 
 def _plot_multiband_renderer(
     ax: Axes, gdf: gpd.GeoDataFrame, renderer: MultibandColorRenderer, zorder: int
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     warnings.warn(
         "MultibandColorRenderer is raster-only; vector layer will be skipped.",
         stacklevel=3,
@@ -330,7 +368,7 @@ def _plot_multiband_renderer(
 
 def _plot_pie_chart_renderer(
     ax: Axes, gdf: gpd.GeoDataFrame, renderer: PieChartRenderer, zorder: int
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     """Draw one fixed-size pie per point; return a legend patch per used slice."""
     # same MM → pt factor as _mm_to_scatter_size, so pies match marker sizes
     radius_pt = renderer.size * 2.8 / 2
@@ -381,7 +419,7 @@ def _plot_pie_chart_renderer(
 
 # ── Dispatch tables (importable by test_completeness) ─────────────────────────
 
-RENDERERS: dict[type, Callable[..., list[mpatches.Patch]]] = {
+RENDERERS: dict[type, Callable[..., list[Artist]]] = {
     SingleSymbol: _plot_single_symbol_renderer,
     GraduatedRenderer: _plot_graduated_renderer,
     RuleRenderer: _plot_rule_renderer,
@@ -393,10 +431,10 @@ RENDERERS: dict[type, Callable[..., list[mpatches.Patch]]] = {
 
 def _plot_layer(
     ax: Axes, gdf: gpd.GeoDataFrame, layer: Layer, zorder: int = 1
-) -> list[mpatches.Patch]:
+) -> list[Artist]:
     """Plot one layer onto ax; return legend patch handles for classified layers."""
     renderer = layer.renderer
-    handles: list[mpatches.Patch] = []
+    handles: list[Artist] = []
 
     if renderer is None:
         gdf.plot(ax=ax, color=Color(128, 128, 128, 128).matplotlib_rgba, zorder=zorder)
@@ -482,7 +520,7 @@ def _build_figure(spec: BoundMap) -> tuple[plt.Figure, Axes]:
     fig, ax = plt.subplots(figsize=figsize)
     ax.axis("off")
     ax.patch.set_visible(True)
-    legend_handles: list[mpatches.Patch] = []
+    legend_handles: list[Artist] = []
     # contextily fetches tiles for the current axes limits, so set them first
     ax.set_xlim(xmin, xmax)
     ax.set_ylim(ymin, ymax)
@@ -517,6 +555,50 @@ def _build_figure(spec: BoundMap) -> tuple[plt.Figure, Axes]:
     ax.set_title(spec.title, fontsize=14, pad=10)
     if legend_handles:
         ax.legend(handles=legend_handles, loc=spec.legend_loc, fontsize=8)
+    if spec.scale_bar:
+        # 1 data unit = 1 m in the projected (UTM) CRS
+        ax.add_artist(ScaleBar(1, "m", location="lower right"))
+    if spec.north_arrow:
+        x = 0.05 if spec.north_arrow_loc.endswith("left") else 0.95
+        # "lower" leaves room for the "N" under the tail
+        tip_y = 0.95 if spec.north_arrow_loc.startswith("upper") else 0.12
+        # White background so the arrow and "N" read on dark basemaps. Sized
+        # in points (1/72 inch) from the tip, like the arrow, so it fits the
+        # same on any map shape: 12 pt wide, from 4 pt above the tip to 22 pt
+        # below it (under the "N").
+        # transAxes is an Affine2DBase at runtime; the stubs type it as Transform
+        tip_offset = fig.dpi_scale_trans + ScaledTranslation(
+            x, tip_y, ax.transAxes  # type: ignore[arg-type]
+        )
+        ax.add_patch(
+            mpatches.Rectangle(
+                (-6 / 72, -22 / 72),
+                12 / 72,
+                26 / 72,
+                transform=tip_offset,
+                facecolor="white",
+                alpha=0.5,
+                edgecolor="none",
+            )
+        )
+        ax.annotate(
+            "N",
+            xy=(x, tip_y),
+            xycoords="axes fraction",
+            # tail and "N" 15 pt below the tip, whatever the map height
+            xytext=(0, -15),
+            textcoords="offset points",
+            ha="center",
+            va="center",
+            fontsize=6,
+            arrowprops={
+                "facecolor": "black",
+                "edgecolor": "none",
+                "width": 0.8,
+                "headwidth": 5,
+                "headlength": 6,
+            },
+        )
 
     return fig, ax
 
