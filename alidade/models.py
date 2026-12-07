@@ -396,7 +396,7 @@ class Map(BaseModel):
     output_format: Literal["qgis", "lyrx"] = "qgis"
     title: str
     crs: str
-    layers: list[Layer]
+    layers: list["Layer"]
     extent: Extent | None = None
     print_layout: PrintLayout | None = None
     # matplotlib legend `loc` for PNG renders, e.g. "lower right"
@@ -413,7 +413,7 @@ class BoundMap(Map):
     map_path: Path
 
     @property
-    def bound_layers(self) -> list[BoundLayer]:
+    def bound_layers(self) -> list["BoundLayer"]:
         """Return all layers in this map with map_path set on them."""
         return [layer.bind(self.map_path) for layer in self.layers]
 

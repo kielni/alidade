@@ -20,6 +20,12 @@ written as Python functions or shell commands and stored alongside the layers
 they produce. The full pipeline is reproducible from a fresh checkout; the build
 system tracks which downstream steps need re-running when an input changes.
 
+Add alidade to a project:
+
+```bash
+uv add "alidade-maps @ git+https://github.com/kielni/alidade@v0.2.0"
+```
+
 ## Inspiration
 
 QGIS started as a GUI layer over GDAL, OGR, and GRASS: command-line GIS tools

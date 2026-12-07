@@ -687,7 +687,7 @@ def dump(project_file: Path, project_dir: Path, force_layer: str | None = None) 
                         ymax=float(ext.findtext("ymax") or ""),
                         crs=project_crs,
                     )
-                except TypeError, ValueError:
+                except (TypeError, ValueError):
                     pass
             break
 
