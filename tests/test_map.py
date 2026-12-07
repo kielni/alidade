@@ -1,6 +1,9 @@
 """Tests for render_map.py: verify _build_figure populates Figure correctly."""
 
+from matplotlib_scalebar.scalebar import ScaleBar
+
 from alidade.color import Color
+from alidade.models import Layer, SimpleMarker, SingleSymbol, Symbol
 from alidade.render_map import _build_figure
 
 
@@ -55,6 +58,64 @@ def test_build_figure_graduated_renderer(make_map, graduated_layer):
     assert "Low" in labels
     assert "Medium" in labels
     assert "High" in labels
+
+
+def test_build_figure_marker_shape_and_outline(make_map):
+    outline = Color.from_hex("#202020")
+    layer = Layer(
+        id="square_markers",
+        name="Staging",
+        type="vector",
+        datasource="staging_ranked.geojson",
+        geometry_type="Point",
+        crs="EPSG:4326",
+        renderer=SingleSymbol(
+            symbol=Symbol(
+                type="marker",
+                layers=[
+                    SimpleMarker(
+                        name="square",
+                        color=Color.from_hex("#b400ff"),
+                        outline_color=outline,
+                        outline_width=0.4,
+                    )
+                ],
+            )
+        ),
+    )
+    _, ax = _build_figure(make_map([layer]))
+    points = ax.collections[0]
+    assert _rgba_close(points.get_edgecolor()[0], outline.matplotlib_rgba)
+    assert points.get_linewidths()[0] > 0
+    (handle,) = ax.get_legend().legend_handles
+    assert handle.get_marker() == "s"
+    assert handle.get_label() == "Staging"
+    assert _rgba_close(handle.get_markeredgecolor(), outline.matplotlib_rgba)
+
+
+def test_build_figure_scale_bar_and_north_arrow(make_map, simple_fill_layer):
+    spec = make_map([simple_fill_layer])
+    _, ax = _build_figure(spec)
+    assert not any(isinstance(a, ScaleBar) for a in ax.artists)
+    assert not any(t.get_text() == "N" for t in ax.texts)
+    spec.scale_bar = True
+    spec.north_arrow = True
+    _, ax = _build_figure(spec)
+    assert any(isinstance(a, ScaleBar) for a in ax.artists)
+    assert any(t.get_text() == "N" for t in ax.texts)
+
+
+def test_build_figure_north_arrow_loc(make_map, simple_fill_layer):
+    spec = make_map([simple_fill_layer])
+    spec.north_arrow = True
+    _, ax = _build_figure(spec)
+    (arrow,) = [t for t in ax.texts if t.get_text() == "N"]
+    assert arrow.xy == (0.95, 0.95)
+    spec.north_arrow_loc = "lower left"
+    _, ax = _build_figure(spec)
+    (arrow,) = [t for t in ax.texts if t.get_text() == "N"]
+    assert arrow.xy == (0.05, 0.12)
+    assert arrow.xyann == (0, -15)  # points below the tip
 
 
 def test_build_figure_legend_loc(make_map, graduated_layer):

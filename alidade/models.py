@@ -401,6 +401,12 @@ class Map(BaseModel):
     print_layout: PrintLayout | None = None
     # matplotlib legend `loc` for PNG renders, e.g. "lower right"
     legend_loc: str = "upper left"
+    # PNG renders only; the scale bar assumes CRS units are meters
+    scale_bar: bool = False
+    north_arrow: bool = False
+    north_arrow_loc: Literal[
+        "upper right", "upper left", "lower right", "lower left"
+    ] = "upper right"
 
 
 class BoundMap(Map):

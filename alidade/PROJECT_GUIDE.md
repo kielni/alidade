@@ -93,6 +93,11 @@ PNG renders (`make map`) place the legend in the upper left. Set
 `legend_loc` on a `Map` to any matplotlib legend `loc` value to move it,
 e.g. `Map(..., legend_loc="lower right")`. The QGIS print layout positions
 its legend separately, with `PrintLegend(x_mm=..., y_mm=...)`.
+`scale_bar=True` adds a scale bar in the lower right and `north_arrow=True`
+adds a north arrow in the upper right of PNG renders; the scale bar assumes
+the map CRS uses meters (e.g. UTM). Set `north_arrow_loc` to "upper left",
+"lower left" or "lower right" to move the arrow; "lower right" overlaps the
+scale bar.
 
 At the bottom, collect named maps and assign the default build target:
 
